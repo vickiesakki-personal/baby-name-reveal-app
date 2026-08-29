@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Great+Vibes&family=Poppins:wght@300;400;500;600&display=swap');
+
+body {
+  background: #FFFBF3;
+  color: #4a3826;
+}
+
+.petal {
+  position: absolute;
+  top: -5vh;
+  pointer-events: none;
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.08));
+}
+
+.gold-divider {
+  background: linear-gradient(90deg, transparent, #C9A24B, transparent);
+  height: 1px;
+}
+
+.card-glass {
+  background: rgba(255, 251, 243, 0.85);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(201, 162, 75, 0.35);
+}
