@@ -9,21 +9,34 @@ import type { EventState, PredictionRow, WinnerRow } from "@/lib/types";
 const REVEAL_VIDEO_URL =
   process.env.NEXT_PUBLIC_REVEAL_VIDEO_URL || "/reveal-video.mp4";
 
+const PREDICTION_MUSIC_URL = "/prediction-music.mp3";
+const WINNER_MUSIC_URL = "/winner-music.mp3";
+
 export default function DisplayPage() {
   const [state, setState] =
     useState<EventState>("PREDICTIONS_OPEN");
+
   const [predictions, setPredictions] =
     useState<PredictionRow[]>([]);
+
   const [winner, setWinner] =
     useState<WinnerRow | null>(null);
+
   const [revealName, setRevealName] = useState<{
     name: string;
     meaning: string;
   } | null>(null);
+
   const [connected, setConnected] = useState(true);
   const [guestUrl, setGuestUrl] = useState("");
 
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const predictionAudioRef =
+    useRef<HTMLAudioElement>(null);
+
+  const winnerAudioRef =
+    useRef<HTMLAudioElement>(null);
 
   const [audioReady, setAudioReady] = useState(false);
   const [playBlocked, setPlayBlocked] = useState(false);
@@ -35,26 +48,27 @@ export default function DisplayPage() {
   // Initial load
   useEffect(() => {
     async function load() {
-      const [stateRes, predRes, winRes] = await Promise.all([
-        fetch("/api/event-state", {
-          cache: "no-store",
-        }).then((r) => r.json()),
+      const [stateRes, predRes, winRes] =
+        await Promise.all([
+          fetch("/api/event-state", {
+            cache: "no-store",
+          }).then((r) => r.json()),
 
-        supabase
-          .from("predictions")
-          .select("*")
-          .eq("event_id", EVENT_ID)
-          .order("submitted_at", {
-            ascending: true,
-          }),
+          supabase
+            .from("predictions")
+            .select("*")
+            .eq("event_id", EVENT_ID)
+            .order("submitted_at", {
+              ascending: true,
+            }),
 
-        supabase
-          .from("winners")
-          .select("*")
-          .eq("event_id", EVENT_ID)
-          .limit(1)
-          .maybeSingle(),
-      ]);
+          supabase
+            .from("winners")
+            .select("*")
+            .eq("event_id", EVENT_ID)
+            .limit(1)
+            .maybeSingle(),
+        ]);
 
       setState(
         stateRes.event?.state ??
@@ -204,6 +218,92 @@ export default function DisplayPage() {
     }
   }, [state]);
 
+  // Background ceremony music.
+  //
+  // Predictions Open / Locked:
+  //   prediction-music.mp3
+  //
+  // Reveal:
+  //   stop background music so the reveal video's
+  //   own soundtrack is heard clearly.
+  //
+  // Winner:
+  //   winner-music.mp3
+  useEffect(() => {
+    if (!audioReady) {
+      return;
+    }
+
+    const predictionAudio =
+      predictionAudioRef.current;
+
+    const winnerAudio =
+      winnerAudioRef.current;
+
+    // Predictions music
+    if (
+      state === "PREDICTIONS_OPEN" ||
+      state === "PREDICTIONS_LOCKED"
+    ) {
+      if (winnerAudio) {
+        winnerAudio.pause();
+        winnerAudio.currentTime = 0;
+      }
+
+      if (predictionAudio) {
+        predictionAudio.loop = true;
+
+        predictionAudio.volume =
+          state === "PREDICTIONS_OPEN"
+            ? 0.22
+            : 0.16;
+
+        predictionAudio
+          .play()
+          .catch((error) => {
+            console.warn(
+              "Prediction music could not play:",
+              error
+            );
+          });
+      }
+
+      return;
+    }
+
+    // Stop prediction music before the cinematic reveal.
+    if (predictionAudio) {
+      predictionAudio.pause();
+      predictionAudio.currentTime = 0;
+    }
+
+    // Winner celebration music
+    if (state === "WINNER_REVEALED") {
+      if (winnerAudio) {
+        winnerAudio.currentTime = 0;
+        winnerAudio.volume = 0.35;
+
+        winnerAudio
+          .play()
+          .catch((error) => {
+            console.warn(
+              "Winner music could not play:",
+              error
+            );
+          });
+      }
+
+      return;
+    }
+
+    // All other states:
+    // ensure winner music is stopped.
+    if (winnerAudio) {
+      winnerAudio.pause();
+      winnerAudio.currentTime = 0;
+    }
+  }, [state, audioReady]);
+
   // Auto-play video when state enters REVEAL_PLAYING.
   // If Chrome blocks autoplay with audio, show a manual fallback.
   useEffect(() => {
@@ -250,6 +350,52 @@ export default function DisplayPage() {
 
         await context.resume();
         await context.close();
+      }
+
+      // Start the prediction music directly from the user's click.
+      // This is important because browsers may otherwise block audio.
+      if (
+        predictionAudioRef.current &&
+        (state === "PREDICTIONS_OPEN" ||
+          state === "PREDICTIONS_LOCKED")
+      ) {
+        const predictionAudio =
+          predictionAudioRef.current;
+
+        predictionAudio.loop = true;
+
+        predictionAudio.volume =
+          state === "PREDICTIONS_OPEN"
+            ? 0.22
+            : 0.16;
+
+        try {
+          await predictionAudio.play();
+        } catch (error) {
+          console.warn(
+            "Prediction music could not start:",
+            error
+          );
+        }
+      }
+
+      // Prime winner music while we have a direct user interaction.
+      if (winnerAudioRef.current) {
+        const winnerAudio =
+          winnerAudioRef.current;
+
+        winnerAudio.muted = true;
+
+        try {
+          await winnerAudio.play();
+          winnerAudio.pause();
+          winnerAudio.currentTime = 0;
+        } catch {
+          // If priming fails, we'll try normally
+          // when the winner is revealed.
+        }
+
+        winnerAudio.muted = false;
       }
 
       // Briefly attempt to prime the actual reveal video.
@@ -325,6 +471,20 @@ export default function DisplayPage() {
 
   return (
     <main className="relative min-h-screen w-full overflow-hidden bg-ivory">
+      {/* Music players */}
+      <audio
+        ref={predictionAudioRef}
+        src={PREDICTION_MUSIC_URL}
+        preload="auto"
+        loop
+      />
+
+      <audio
+        ref={winnerAudioRef}
+        src={WINNER_MUSIC_URL}
+        preload="auto"
+      />
+
       {!connected && (
         <div className="absolute top-2 left-1/2 -translate-x-1/2 z-50 bg-red-500 text-white text-xs px-3 py-1 rounded-full">
           Reconnecting…
@@ -347,7 +507,7 @@ export default function DisplayPage() {
         state === "PREDICTIONS_LOCKED") &&
         audioReady && (
           <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 rounded-full bg-white/90 text-green-700 px-5 py-2 shadow-lg text-sm font-medium">
-            ✓ Reveal audio ready
+            ✓ Ceremony audio ready
           </div>
         )}
 
