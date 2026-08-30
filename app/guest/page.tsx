@@ -128,7 +128,7 @@ export default function GuestPage() {
                   onChange={(e) => setGuestName(e.target.value)}
                   maxLength={60}
                   className="mt-1 w-full rounded-xl border border-gold/40 bg-white/80 px-4 py-3 outline-none focus:ring-2 focus:ring-gold"
-                  placeholder="e.g. Anitha"
+                  placeholder="e.g. Your Name"
                 />
               </div>
               <div>
@@ -138,7 +138,7 @@ export default function GuestPage() {
                   onChange={(e) => setPrediction(e.target.value)}
                   maxLength={60}
                   className="mt-1 w-full rounded-xl border border-gold/40 bg-white/80 px-4 py-3 outline-none focus:ring-2 focus:ring-gold"
-                  placeholder="e.g. Maya"
+                  placeholder="e.g. Baby Name"
                 />
               </div>
               {error && <p className="text-sm text-red-500">{error}</p>}
