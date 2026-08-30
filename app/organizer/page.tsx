@@ -114,7 +114,7 @@ function LiveDashboard() {
 
   async function refresh() {
     const [stateRes, predRes, winRes] = await Promise.all([
-      fetch("/api/event-state").then((r) => r.json()),
+      fetch("/api/event-state", { cache: "no-store" }).then((r) => r.json()),
       supabase.from("predictions").select("*").eq("event_id", EVENT_ID).order("submitted_at", { ascending: false }),
       supabase.from("winners").select("*").eq("event_id", EVENT_ID).limit(1).maybeSingle(),
     ]);
